@@ -2,7 +2,7 @@
 
 # ![logo](assets/logo_48.png) Virtual Json Viewer
 
-Browser extension that uses [list virtualization](https://github.com/bvaughn/react-window) to render JSON with built-in search, JQ filtering, and other [features](#features).
+Browser extension that uses [list virtualization](https://github.com/bvaughn/react-window) to render JSON and XML with built-in search, side-by-side comparison, and other [features](#features).
 
 ![preview](assets/preview.png)
 
@@ -30,12 +30,15 @@ Rightful question, and the answer is quite simple: the others weren't good enoug
     - [X] Option to completely hide subtrees without any search match
     - [X] Option to enable case sensitive search
 - [X] JQ filtering
-- [X] Compare JSON from a URL side by side
+- [X] Compare JSON or XML from a URL side by side
     - [X] Highlight structural and raw text differences
     - [X] Ignore diff rows with regular expression patterns
-- [X] Raw JSON viewer
-    - [X] Prettify/minify 
+- [X] Raw JSON and XML viewer
+    - Use **Format** to toggle indentation in Raw view. In Compare view, the toggle applies to both panes.
+    - Formatting is on by default. Turn it off to see compact JSON or the original XML source. XML formatting preserves mixed content and `xml:space` regions.
 - [X] Support [JSON Lines](https://jsonlines.org/)
+- [X] XML tree, raw source, search, and XML download
+    - XML responses served as `application/xml`, `text/xml`, or an `application/*+xml` data type open automatically. XHTML and standalone SVG use the browser's normal renderer.
 - [X] Shareable URL
 - [X] [Keyboard shortcuts](#keyboard-shortcuts)
 - [X] Appearance

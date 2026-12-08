@@ -33,9 +33,15 @@ export type ApplicationState = {
 export function useApplicationState(
   settings: Settings,
   isInputMultiline: boolean,
+  sourceUrl: string,
+  onFragmentChange?: (fragment: string) => void,
 ): ApplicationState {
   // URL fragment state
-  const [urlState, setURLState] = useURLFragmentState(settings.enableURLState);
+  const [urlState, setURLState] = useURLFragmentState(
+    settings.enableURLState,
+    sourceUrl,
+    onFragmentChange,
+  );
 
   // Viewer mode
   const startingViewerMode = urlState.viewerMode ?? settings.viewerMode;

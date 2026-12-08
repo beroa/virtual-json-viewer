@@ -35,9 +35,13 @@ export type CompareState = {
 
 export type ToolbarProps = Props<{
   jsonLines: Json.Lines;
+  xmlSource?: string;
+  sourceUrl: string;
   sortKeys: boolean;
   setSortKeys: (sortKeys: boolean) => void;
   viewerModeState: StateObject<ViewerMode>;
+  rawFormatted: boolean;
+  setRawFormatted: (formatted: boolean) => void;
   searchState: StateObject<Search>;
   searchNavigation: SearchNavigation;
   jqCommandState?: StateObject<JQCommand>;
@@ -55,9 +59,13 @@ export type ToolbarProps = Props<{
 
 export function Toolbar({
   jsonLines,
+  xmlSource,
+  sourceUrl,
   sortKeys,
   setSortKeys,
   viewerModeState,
+  rawFormatted,
+  setRawFormatted,
   searchState,
   searchNavigation,
   jqCommandState,
@@ -94,18 +102,23 @@ export function Toolbar({
       )}
     >
       <div className="flex items-center">
+        <ViewerModeToggle
+          className="ml-1 h-7 w-14"
+          viewerMode={viewerModeState.value}
+          setViewerMode={viewerModeState.setValue}
+        />
+
+        <Separator />
+        <OpenStateToggle
+          rawFormat={
+            isTreeView
+              ? undefined
+              : { enabled: rawFormatted, setEnabled: setRawFormatted }
+          }
+        />
+
         {!isDiffMode && (
           <>
-            <ViewerModeToggle
-              className="ml-1 h-7 w-14"
-              viewerMode={viewerModeState.value}
-              setViewerMode={viewerModeState.setValue}
-            />
-
-            <Separator />
-
-            <OpenStateToggle className="h-7 w-14 px-px" />
-
             {isTreeView && <Separator />}
 
             {isTreeView && (
@@ -122,23 +135,29 @@ export function Toolbar({
 
             {isTreeView && <Separator />}
 
-            <SaveButton className="h-6 w-6 px-px" jsonLines={jsonLines} />
+            <SaveButton
+              className="h-6 w-6 px-px"
+              jsonLines={jsonLines}
+              xmlSource={xmlSource}
+            />
           </>
         )}
 
-        <button
-          type="button"
-          className={classNames(
-            "fill-toolbar-foreground hover:bg-toolbar-focus ml-2 h-6 w-6 rounded-sm enabled:hover:cursor-pointer",
-            { "bg-toolbar-focus": sortKeys },
-          )}
-          title={t.settings.labels.sortKeys.text}
-          aria-label={t.settings.labels.sortKeys.text}
-          aria-pressed={sortKeys}
-          onClick={() => setSortKeys(!sortKeys)}
-        >
-          <Icon.SortKeys />
-        </button>
+        {xmlSource === undefined && (
+          <button
+            type="button"
+            className={classNames(
+              "fill-toolbar-foreground hover:bg-toolbar-focus ml-2 h-6 w-6 rounded-sm enabled:hover:cursor-pointer",
+              { "bg-toolbar-focus": sortKeys },
+            )}
+            title={t.settings.labels.sortKeys.text}
+            aria-label={t.settings.labels.sortKeys.text}
+            aria-pressed={sortKeys}
+            onClick={() => setSortKeys(!sortKeys)}
+          >
+            <Icon.SortKeys />
+          </button>
+        )}
 
         <SearchBox
           className="ml-2 flex-1"
@@ -168,7 +187,7 @@ export function Toolbar({
                 setCompareControlsVisible(false);
                 if (compareState.isDiffMode) onClearCompare?.();
               } else {
-                setCompareUrlDraft(window.location.href);
+                setCompareUrlDraft(sourceUrl);
                 setCompareControlsVisible(true);
               }
             }}

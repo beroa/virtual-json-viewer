@@ -121,6 +121,7 @@
     },
     "expand": "Expand",
     "collapse": "Collapse",
+    "format": "Format",
     "parents": {
       "show": "Show parent keys",
       "hide": "Hide parent keys"

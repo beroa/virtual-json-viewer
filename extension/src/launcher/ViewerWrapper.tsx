@@ -1,43 +1,40 @@
 import { App as ViewerApp } from "@/viewer/App";
+import { fetchXmlText } from "@/viewer/commons/DocumentText";
 import { JSX, useState } from "react";
 
 export function ViewerWrapper(): JSX.Element {
-  const [jsonText, setJsonText] = useState("");
+  const [sourceText, setSourceText] = useState("");
 
-  if (!jsonText) {
+  if (!sourceText) {
     return (
       <div className="grid h-screen grid-cols-1 place-items-center">
-        <JsonPicker onFileRead={setJsonText} />
+        <DocumentPicker onFileRead={setSourceText} />
       </div>
     );
   }
 
   return (
     <div className="flex h-screen flex-col">
-      <ViewerApp jsonText={jsonText} />
+      <ViewerApp sourceText={sourceText} />
     </div>
   );
 }
 
-type JsonPickerProps = {
+type DocumentPickerProps = {
   onFileRead: (content: string) => void;
 };
 
-function JsonPicker({ onFileRead }: JsonPickerProps): JSX.Element {
-  const reader = new FileReader();
+function DocumentPicker({ onFileRead }: DocumentPickerProps): JSX.Element {
+  const onChange: React.ChangeEventHandler<HTMLInputElement> = async (
+    event,
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-  reader.addEventListener("load", function () {
-    onFileRead(reader.result as string);
-  });
-
-  reader.addEventListener("error", function () {
-    alert(`Error reading file: ${reader.error}`);
-  });
-
-  const onChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
-    const files = event.target.files;
-    if (files?.length) {
-      reader.readAsText(files[0]);
+    try {
+      onFileRead(await readDocumentFile(file));
+    } catch (error) {
+      alert(`Error reading file: ${error}`);
     }
   };
 
@@ -45,10 +42,21 @@ function JsonPicker({ onFileRead }: JsonPickerProps): JSX.Element {
     <form>
       <input
         type="file"
-        accept=".json,.jsonl"
+        accept=".json,.jsonl,.xml,.rss,.atom,.svg,.xhtml"
         multiple={false}
         onChange={onChange}
       />
     </form>
   );
+}
+
+async function readDocumentFile(file: File): Promise<string> {
+  if (!/\.(?:xml|rss|atom|svg|xhtml)$/i.test(file.name)) return file.text();
+
+  const url = new URL(URL.createObjectURL(file));
+  try {
+    return await fetchXmlText(url);
+  } finally {
+    URL.revokeObjectURL(url.href);
+  }
 }

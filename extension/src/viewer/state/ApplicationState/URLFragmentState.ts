@@ -28,10 +28,12 @@ export type URLFragmentState = {
 
 export function useURLFragmentState(
   syncStateToURL: boolean,
+  sourceUrl: string,
+  onFragmentChange?: (fragment: string) => void,
 ): [URLFragmentState, Dispatch<URLFragmentState>] {
   // URL is parsed regardless of flag
   const [fragmentState, setFragmentState] = useState<URLFragmentState>(() =>
-    URLFragmentStateSerializer.deserialize(window.location.hash),
+    URLFragmentStateSerializer.deserialize(new URL(sourceUrl).hash),
   );
 
   useEffect(() => {
@@ -40,11 +42,16 @@ export function useURLFragmentState(
       ? URLFragmentStateSerializer.serialize(fragmentState)
       : "";
 
+    if (onFragmentChange) {
+      onFragmentChange(newHash);
+      return;
+    }
+
     // Replace current history entry instead of adding a new one
     const url = new URL(window.location.href);
     url.hash = newHash;
     window.history.replaceState(null, "", url.toString());
-  }, [syncStateToURL, fragmentState]);
+  }, [syncStateToURL, fragmentState, onFragmentChange]);
 
   return [fragmentState, setFragmentState];
 }

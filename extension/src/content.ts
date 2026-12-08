@@ -1,4 +1,5 @@
 import * as Activator from "@/content/Activator";
+import { loadXmlViewer } from "@/content/XmlLoader";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
@@ -24,12 +25,14 @@ async function getLoader(): Promise<typeof import("@/content/Loader") | null> {
   // throw before the extension has a chance to activate.
   if (!(await isHtmlDocument())) return null;
 
-  return import(
-    /* @vite-ignore */ chrome.runtime.getURL("pages/loader.js")
-  );
+  return import(/* @vite-ignore */ chrome.runtime.getURL("pages/loader.js"));
 }
 
-if (Activator.isJsonContentType()) {
+if (Activator.isXmlContentType(document.contentType) && window.top === window) {
+  loadXmlViewer().catch((reason) =>
+    console.warn("Virtual Json Viewer activation failed:", reason),
+  );
+} else if (Activator.isJsonContentType()) {
   getLoader()
     .then((Loader) => Loader?.loadIncrementally())
     .catch((reason) => console.error(reason));

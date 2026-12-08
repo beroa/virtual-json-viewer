@@ -1,6 +1,9 @@
 import "@/global.css";
 import * as Diff from "@/viewer/commons/Diff";
+import { fetchXmlText } from "@/viewer/commons/DocumentText";
 import * as Json from "@/viewer/commons/Json";
+import { rawTextBlocks } from "@/viewer/commons/RawText";
+import * as Xml from "@/viewer/commons/Xml";
 import classNames from "classnames";
 import {
   Dispatch,
@@ -62,13 +65,22 @@ const EMPTY_DIFF_RESULT: Diff.DiffResult = {
 };
 
 export type AppProps = {
-  jsonText: string;
+  sourceText: string;
+  format?: "xml" | "json";
+  sourceUrl?: string;
+  onFragmentChange?: (fragment: string) => void;
   onReady?: () => void;
 };
 
 type ViewerProps = TreeViewerProps & RawViewerProps;
 
-export function App({ jsonText, onReady }: AppProps): JSX.Element {
+export function App({
+  sourceText,
+  format = Xml.looksLikeXml(sourceText) ? "xml" : "json",
+  sourceUrl = window.location.href,
+  onFragmentChange,
+  onReady,
+}: AppProps): JSX.Element {
   // Global settings
   const [theme] = useTheme();
   const [translation] = useLocalization();
@@ -78,7 +90,10 @@ export function App({ jsonText, onReady }: AppProps): JSX.Element {
 
   return isLoaded ? (
     <LoadedApp
-      jsonText={jsonText}
+      sourceText={sourceText}
+      format={format}
+      sourceUrl={sourceUrl}
+      onFragmentChange={onFragmentChange}
       settings={settings}
       updateSettings={updateSettings}
       translation={translation}
@@ -89,52 +104,65 @@ export function App({ jsonText, onReady }: AppProps): JSX.Element {
   );
 }
 
-type LoadedAppProps = {
-  jsonText: string;
-  settings: Settings;
-  updateSettings: DispatchSettings;
-  translation: Translation;
-  onReady?: () => void;
-};
+type LoadedAppProps = Required<Pick<AppProps, "format" | "sourceUrl">> &
+  AppProps & {
+    settings: Settings;
+    updateSettings: DispatchSettings;
+    translation: Translation;
+  };
 
 type CompareLoadState = {
   status: "idle" | "loading" | "loaded" | "error";
-  jsonText: string;
+  sourceText: string;
   error: Nullable<string>;
 };
 
 function LoadedApp({
-  jsonText,
+  sourceText,
+  format,
+  sourceUrl,
+  onFragmentChange,
   settings,
   updateSettings,
   translation,
   onReady,
 }: LoadedAppProps): JSX.Element {
-  // Parse json
+  const isXml = format === "xml";
+  const [rawFormatted, setRawFormatted] = useState(true);
   const jsonResult = useMemo(
-    () => Json.tryParseLines(jsonText, { sortKeys: settings.sortKeys }),
-    [jsonText, settings.sortKeys],
+    () =>
+      isXml
+        ? Xml.tryParseLines(sourceText)
+        : Json.tryParseLines(sourceText, { sortKeys: settings.sortKeys }),
+    [isXml, sourceText, settings.sortKeys],
   );
   const isInputMultiline = isMultipleJsonLines(jsonResult);
 
   // Application state
-  const state = useApplicationState(settings, isInputMultiline);
+  const state = useApplicationState(
+    settings,
+    isInputMultiline,
+    sourceUrl,
+    onFragmentChange,
+  );
 
   // Apply jq filter
-  const jqCommand = state.diffMode.value
-    ? EmptyJQCommand
-    : state.jqCommand.value;
+  const jqCommand =
+    isXml || state.diffMode.value ? EmptyJQCommand : state.jqCommand.value;
   const [jqEnabled, jqResult, jqUnavailable] = useJQ(
-    jsonText,
+    sourceText,
     jqCommand,
     settings,
   );
-  const [jsonLines, error] = resolveJson(jsonResult, jqResult);
+  const [jsonLines, error] = resolveJson(
+    jsonResult,
+    isXml ? undefined : jqResult,
+  );
 
   const [compareRequestId, setCompareRequestId] = useState(0);
   const [compareLoadState, setCompareLoadState] = useState<CompareLoadState>({
     status: "idle",
-    jsonText: "",
+    sourceText: "",
     error: null,
   });
   const [compareControlsVisible, setCompareControlsVisible] = useState(() =>
@@ -146,7 +174,7 @@ function LoadedApp({
     async (mutex) => {
       if (!state.diffMode.value || !state.compareUrl.value) {
         if (mutex.hasLock()) {
-          setCompareLoadState({ status: "idle", jsonText: "", error: null });
+          setCompareLoadState({ status: "idle", sourceText: "", error: null });
         }
         return;
       }
@@ -157,36 +185,37 @@ function LoadedApp({
 
       setCompareLoadState((current) => ({
         status: "loading",
-        jsonText: current.jsonText,
+        sourceText: current.sourceText,
         error: null,
       }));
 
       try {
-        const response = await fetch(state.compareUrl.value);
-        if (!response.ok) {
-          throw new Error(
-            `GET ${state.compareUrl.value} - ${response.status} ${response.statusText}`,
-          );
-        }
-
-        const compareJsonText = await response.text();
+        const compareText = isXml
+          ? await fetchCompareXml(state.compareUrl.value, sourceUrl)
+          : await fetchJsonText(state.compareUrl.value);
         if (!mutex.hasLock()) return;
 
         setCompareLoadState({
           status: "loaded",
-          jsonText: compareJsonText,
+          sourceText: compareText,
           error: null,
         });
       } catch (e) {
         if (!mutex.hasLock()) return;
         setCompareLoadState({
           status: "error",
-          jsonText: "",
+          sourceText: "",
           error: (e as Error).message,
         });
       }
     },
-    [state.diffMode.value, state.compareUrl.value, compareRequestId],
+    [
+      state.diffMode.value,
+      state.compareUrl.value,
+      compareRequestId,
+      isXml,
+      sourceUrl,
+    ],
   );
 
   const compareJsonResult = useMemo(() => {
@@ -194,10 +223,12 @@ function LoadedApp({
       return null;
     }
 
-    return Json.tryParseLines(compareLoadState.jsonText, {
-      sortKeys: settings.sortKeys,
-    });
-  }, [compareLoadState, settings.sortKeys]);
+    return isXml
+      ? Xml.tryParseLines(compareLoadState.sourceText)
+      : Json.tryParseLines(compareLoadState.sourceText, {
+          sortKeys: settings.sortKeys,
+        });
+  }, [compareLoadState, isXml, settings.sortKeys]);
 
   const compareJsonLines =
     compareJsonResult instanceof Error || compareJsonResult === null
@@ -265,8 +296,9 @@ function LoadedApp({
   const viewerPropsParams = {
     state,
     jsonLines,
-    isLargeJson: jsonText.length > LARGE_JSON_LENGTH,
-    enableEnterNode: !state.diffMode.value && jqEnabled && error === null,
+    isLargeJson: sourceText.length > LARGE_JSON_LENGTH,
+    enableEnterNode:
+      !isXml && !state.diffMode.value && jqEnabled && error === null,
     showParentKeys,
   };
   const viewerProps = useTransitionViewerProps(viewerPropsParams);
@@ -291,16 +323,20 @@ function LoadedApp({
     return (
       <div className="flex h-full flex-col font-mono">
         <Alert>{error?.message}</Alert>
-        <div className="p-3 whitespace-pre">{jsonText}</div>
+        <div className="p-3 whitespace-pre">{sourceText}</div>
       </div>
     );
   }
 
   const toolbarProps = {
     jsonLines,
+    xmlSource: isXml ? sourceText : undefined,
+    sourceUrl,
     sortKeys: settings.sortKeys,
     setSortKeys: (sortKeys: boolean) => updateSettings({ sortKeys }),
     viewerModeState: state.viewerMode,
+    rawFormatted,
+    setRawFormatted,
     searchState: state.search,
     searchNavigation: diffReady
       ? activePane === "left"
@@ -308,7 +344,9 @@ function LoadedApp({
         : rightSearchNavigation
       : state.searchNavigation.value,
     jqCommandState:
-      !state.diffMode.value && jqEnabled ? state.jqCommand : undefined,
+      !isXml && !state.diffMode.value && jqEnabled
+        ? state.jqCommand
+        : undefined,
     jqUnavailable: !state.diffMode.value && jqUnavailable,
     compareState: {
       url: state.compareUrl.value,
@@ -335,7 +373,7 @@ function LoadedApp({
     onClearCompare: () => {
       state.diffMode.setValue(false);
       state.compareUrl.setValue("");
-      setCompareLoadState({ status: "idle", jsonText: "", error: null });
+      setCompareLoadState({ status: "idle", sourceText: "", error: null });
     },
   };
 
@@ -364,10 +402,13 @@ function LoadedApp({
         ) : diffReady ? (
           <DiffModeView
             state={state}
-            jsonText={jsonText}
+            sourceText={sourceText}
+            sourceUrl={sourceUrl}
+            isXml={isXml}
+            rawFormatted={rawFormatted}
             jsonLines={jsonLines}
             compareUrl={state.compareUrl.value}
-            compareJsonText={compareLoadState.jsonText}
+            compareSourceText={compareLoadState.sourceText}
             compareJsonLines={compareJsonLines}
             diffResult={diffResult}
             leftSearchNavigation={setLeftSearchNavigation}
@@ -380,6 +421,8 @@ function LoadedApp({
         ) : (
           <Viewer
             {...viewerProps}
+            rawFormatted={rawFormatted}
+            xmlSource={isXml ? sourceText : undefined}
             className={classNames(
               // min-h-0 prevents overflow when showing an error banner (https://stackoverflow.com/a/66689926)
               "text-viewer-foreground min-h-0 flex-auto pt-1.5 pl-1.5 selection:bg-amber-200 selection:text-black",
@@ -394,10 +437,13 @@ function LoadedApp({
 
 type DiffModeViewProps = {
   state: ApplicationState;
-  jsonText: string;
+  sourceText: string;
+  sourceUrl: string;
+  isXml: boolean;
+  rawFormatted: boolean;
   jsonLines: Json.Lines;
   compareUrl: string;
-  compareJsonText: string;
+  compareSourceText: string;
   compareJsonLines: Json.Lines;
   diffResult: Diff.DiffResult;
   leftSearchNavigation: Dispatch<SetStateAction<SearchNavigation>>;
@@ -410,10 +456,13 @@ type DiffModeViewProps = {
 
 function DiffModeView({
   state,
-  jsonText,
+  sourceText,
+  sourceUrl,
+  isXml,
+  rawFormatted,
   jsonLines,
   compareUrl,
-  compareJsonText,
+  compareSourceText,
   compareJsonLines,
   diffResult,
   leftSearchNavigation,
@@ -426,27 +475,33 @@ function DiffModeView({
   const { indentation, sortKeys, textSize } = useContext(SettingsContext);
   const isRawMode = state.viewerMode.value === ViewerMode.Raw;
 
-  const leftRawLines = useMemo(() => {
-    if (!isRawMode) return [];
+  const rawDiff = useMemo(() => {
+    if (!isRawMode) return { left: [], right: [] };
 
-    return jsonLines.flatMap((line) =>
-      Json.toString(line, { sortKeys, space: indentation }).split("\n"),
+    const options = { formatted: rawFormatted, indentation, sortKeys };
+    const left = rawTextBlocks(jsonLines, {
+      ...options,
+      xmlSource: isXml ? sourceText : undefined,
+    });
+    const right = rawTextBlocks(compareJsonLines, {
+      ...options,
+      xmlSource: isXml ? compareSourceText : undefined,
+    });
+    return Diff.compareRawLines(
+      left.flatMap((block) => block.split("\n")),
+      right.flatMap((block) => block.split("\n")),
     );
-  }, [isRawMode, jsonLines, sortKeys, indentation]);
-  const rightRawLines = useMemo(() => {
-    if (!isRawMode) return [];
-
-    return compareJsonLines.flatMap((line) =>
-      Json.toString(line, { sortKeys, space: indentation }).split("\n"),
-    );
-  }, [isRawMode, compareJsonLines, sortKeys, indentation]);
-  const rawDiff = useMemo(
-    () =>
-      isRawMode
-        ? Diff.compareRawLines(leftRawLines, rightRawLines)
-        : { left: [], right: [] },
-    [isRawMode, leftRawLines, rightRawLines],
-  );
+  }, [
+    isRawMode,
+    rawFormatted,
+    indentation,
+    sortKeys,
+    isXml,
+    sourceText,
+    jsonLines,
+    compareSourceText,
+    compareJsonLines,
+  ]);
 
   return (
     <DiffViewer
@@ -454,9 +509,10 @@ function DiffModeView({
       viewerMode={state.viewerMode.value}
       search={state.search.value}
       searchStartingIndex={state.searchStartingIndex}
-      isLargeJsonLeft={jsonText.length > LARGE_JSON_LENGTH}
-      isLargeJsonRight={compareJsonText.length > LARGE_JSON_LENGTH}
-      leftLabel={window.location.href}
+      isLargeJsonLeft={sourceText.length > LARGE_JSON_LENGTH}
+      isLargeJsonRight={compareSourceText.length > LARGE_JSON_LENGTH}
+      leftLabel={sourceUrl}
+      isXml={isXml}
       rightLabel={compareUrl}
       leftJsonLines={jsonLines}
       rightJsonLines={compareJsonLines}
@@ -571,4 +627,25 @@ type JqErrorTitleProps = Props<{
 function JqErrorTitle(_props: JqErrorTitleProps): JSX.Element {
   const t = useContext(TranslationContext);
   return <div className={"font-bold"}>{t.toolbar.jq.genericError}</div>;
+}
+
+async function fetchJsonText(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`GET ${url} - ${response.status} ${response.statusText}`);
+  }
+  return response.text();
+}
+
+function fetchCompareXml(
+  compareUrl: string,
+  sourceUrl: string,
+): Promise<string> {
+  const url = new URL(compareUrl, sourceUrl);
+  if (!["http:", "https:", "file:"].includes(url.protocol)) {
+    throw new Error("Compare requires an HTTP, HTTPS, or file URL");
+  }
+  const sameOrigin =
+    url.protocol !== "file:" && url.origin === new URL(sourceUrl).origin;
+  return fetchXmlText(url, sameOrigin);
 }

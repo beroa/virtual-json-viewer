@@ -11,10 +11,12 @@ import {
   SearchMatchHandler,
 } from "../RenderedText";
 import { DIFF_TYPE } from "../RenderedText/DiffText";
-import { matchJsonSyntax } from "../RenderedText/JsonSyntax";
+import { matchJsonSyntax, type SyntaxMatch } from "../RenderedText/JsonSyntax";
+import { matchXmlLines } from "../RenderedText/XmlSyntax";
 
 export type RenderedLinesProps = {
   rawLines?: string[];
+  isXml?: boolean;
   lines?: RawDiffLine[];
   search: Nullable<Search>;
   linkifyUrls: boolean;
@@ -23,6 +25,7 @@ export type RenderedLinesProps = {
 
 export function RenderedLines({
   rawLines,
+  isXml = false,
   lines,
   search,
   linkifyUrls,
@@ -45,14 +48,21 @@ export function RenderedLines({
     [displayLines],
   );
 
+  const xmlSyntax = useMemo(
+    () => (isXml ? matchXmlLines(displayLines) : null),
+    [displayLines, isXml],
+  );
+
   // Find all matches in each line
   const lineMatches = useMemo(() => {
     const lineMatches = new LineMatchesFlattener();
-    displayLines.forEach((line) => {
-      lineMatches.add(findMatches(line, search, linkifyUrls));
+    displayLines.forEach((line, index) => {
+      lineMatches.add(
+        findMatches(line, search, linkifyUrls, xmlSyntax?.[index]),
+      );
     });
     return lineMatches;
-  }, [displayLines, search, linkifyUrls]);
+  }, [displayLines, search, linkifyUrls, xmlSyntax]);
 
   // Register the search matches placeholders in the caller.
   // Handlers will (should?) be already resolved by the time this effect runs.
@@ -154,6 +164,7 @@ function findMatches(
   line: RawDiffLine,
   search: Nullable<Search>,
   linkifyUrls: boolean,
+  syntaxMatches: SyntaxMatch[] = matchJsonSyntax(line.text),
 ): MatchesResult {
   const text = line.text;
   const searchMatches = search?.text
@@ -173,7 +184,7 @@ function findMatches(
     diffMatches,
     searchMatches,
     linkMatches,
-    syntaxMatches: matchJsonSyntax(text),
+    syntaxMatches,
   };
 }
 

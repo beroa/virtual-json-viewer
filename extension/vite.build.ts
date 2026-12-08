@@ -96,6 +96,7 @@ async function buildExtension() {
   );
   await build(pageConfig("background", resolve(SRC, "background.ts")));
   await build(pageConfig("options", resolve(PAGES, "options.html")));
+  await build(pageConfig("xml", resolve(PAGES, "xml.html")));
   await patchManifest();
 }
 

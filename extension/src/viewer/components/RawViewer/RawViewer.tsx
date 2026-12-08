@@ -4,6 +4,7 @@ import {
   shouldHandleViewerEvent,
 } from "@/viewer/commons/EventBus";
 import * as Json from "@/viewer/commons/Json";
+import { rawTextBlocks } from "@/viewer/commons/RawText";
 import {
   CHORD_KEY,
   KeydownEvent,
@@ -28,6 +29,8 @@ import { SearchMatchNavigator } from "./SearchMatchNavigator";
 
 export type RawViewerProps = Props<{
   jsonLines: Json.Lines;
+  xmlSource?: string;
+  rawFormatted?: boolean;
   search: Search;
   setSearchNavigation: SetValue<SearchNavigation>;
   searchStartingIndex: number;
@@ -38,6 +41,8 @@ export type RawViewerProps = Props<{
 
 export function RawViewer({
   jsonLines,
+  xmlSource,
+  rawFormatted = true,
   search,
   isLargeJson,
   setSearchNavigation,
@@ -48,24 +53,17 @@ export function RawViewer({
 }: RawViewerProps): JSX.Element {
   const { indentation, sortKeys } = useContext(SettingsContext);
 
-  // Collapse/expand state
-  const [minify, setMinify] = useState(false);
-
-  const expand = useCallback(() => setMinify(false), [setMinify]);
-  useEventBusListener(ViewerEventType.Expand, expand);
-
-  const collapse = useCallback(() => setMinify(true), [setMinify]);
-  useEventBusListener(ViewerEventType.Collapse, collapse);
-
-  // Linkify URLs
+  const minify = xmlSource === undefined && !rawFormatted;
   const linkifyUrls = useLinkifyUrls(isLargeJson, minify);
-
-  // Raw text
-  const space = minify ? undefined : indentation;
-
   const rawLines = useMemo(
-    () => jsonLines.map((line) => Json.toString(line, { sortKeys, space })),
-    [jsonLines, sortKeys, space],
+    () =>
+      rawTextBlocks(jsonLines, {
+        formatted: rawFormatted,
+        indentation,
+        sortKeys,
+        xmlSource,
+      }),
+    [jsonLines, rawFormatted, indentation, sortKeys, xmlSource],
   );
   // Navigation
   const navigator = useRef<SearchMatchNavigator>(new SearchMatchNavigator());
@@ -147,6 +145,7 @@ export function RawViewer({
     >
       <RenderedLines
         rawLines={rawLines}
+        isXml={xmlSource !== undefined}
         search={search}
         linkifyUrls={linkifyUrls}
         onSearchMatchesUpdate={setSearchMatches}

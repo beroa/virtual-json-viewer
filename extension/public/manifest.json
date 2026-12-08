@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Virtual Json Viewer",
   "version": "${version}",
-  "description": "JSON browser extension with virtual DOM, search and JQ filtering",
+  "description": "JSON and XML viewer with virtualized trees, search, comparison and jq filtering",
   "permissions": ["storage"],
   "host_permissions": ["<all_urls>"],
   "background": {
@@ -23,7 +23,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["assets/*", "pages/loader.js"],
+      "resources": ["assets/*", "pages/loader.js", "pages/xml.html"],
       "matches": ["<all_urls>"]
     }
   ],

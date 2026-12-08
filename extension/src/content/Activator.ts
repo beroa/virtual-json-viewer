@@ -21,6 +21,16 @@ export function isJsonContentType(): boolean {
   );
 }
 
+export function isXmlContentType(contentType: string): boolean {
+  return (
+    contentType === "text/xml" ||
+    contentType === "application/xml" ||
+    (contentType.startsWith("application/") &&
+      contentType.endsWith("+xml") &&
+      contentType !== "application/xhtml+xml")
+  );
+}
+
 export async function checkActivationSetting(): Promise<boolean> {
   const settings = await STORAGE.get<Settings>(SETTINGS_KEY);
   const activationUrlRegex = settings?.activationUrlRegex || null;

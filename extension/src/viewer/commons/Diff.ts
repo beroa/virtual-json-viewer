@@ -449,6 +449,8 @@ function arrayAlignmentToken(value: Json.Root): string | null {
   }
 
   if (Json.isObject(value)) {
+    if (value.arrayMatchKey !== undefined) return value.arrayMatchKey;
+
     for (const key of ARRAY_MATCH_KEYS) {
       const candidate = value.content[key];
       if (Json.isLiteral(candidate) && candidate !== null) {

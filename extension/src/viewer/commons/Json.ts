@@ -40,6 +40,7 @@ export type Array = Root[];
 // 'J' prefix to prevent collision with Object type
 export type JObject = {
   content: ObjectContent;
+  arrayMatchKey?: string;
   keys: string[];
   length: number;
 };

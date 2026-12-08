@@ -26,6 +26,7 @@ type PaneNavigationSetter = Dispatch<SetStateAction<SearchNavigation>>;
 
 export type DiffViewerProps = Props<{
   viewerMode: ViewerMode;
+  isXml: boolean;
   search: Search;
   searchStartingIndex: number;
   isLargeJsonLeft: boolean;
@@ -48,6 +49,7 @@ export type DiffViewerProps = Props<{
 
 export function DiffViewer({
   viewerMode,
+  isXml,
   search,
   searchStartingIndex,
   isLargeJsonLeft,
@@ -125,6 +127,7 @@ export function DiffViewer({
     viewerMode === ViewerMode.Raw ? (
       <RawDiffViewer
         className={className}
+        isXml={isXml}
         leftLines={filteredRaw.left}
         rightLines={filteredRaw.right}
         search={search}

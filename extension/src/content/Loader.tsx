@@ -1,5 +1,6 @@
 import { App as ViewerApp } from "@/viewer/App";
 import * as Json from "@/viewer/commons/Json";
+import * as Xml from "@/viewer/commons/Xml";
 import { createRoot, Root } from "react-dom/client";
 import * as DomEvents from "./DomEvents";
 
@@ -32,18 +33,18 @@ function setupResources(): Promise<void> {
 function loadViewer() {
   const jsonElement = document.getElementsByTagName("pre")[0];
   if (!jsonElement) throw new Error("JSON expected but not found");
-  renderViewer(jsonElement.innerText);
+  renderViewer(jsonElement.innerText, "json");
 }
 
 async function forceSetupAndLoadViewer() {
-  const jsonText = tryFindJsonText();
-  if (!jsonText) {
-    throw new Error("JSON expected but not found");
+  const sourceText = tryFindDocumentText();
+  if (!sourceText) {
+    throw new Error("JSON or XML expected but not found");
   }
 
   showLoading();
   await setupResources();
-  renderViewer(jsonText);
+  renderViewer(sourceText);
 }
 
 // For some URLs Firefox blocks access to extension assets
@@ -66,9 +67,9 @@ function showLoading() {
   const loading = document.createElement("div");
   loading.id = LOADING_ID;
   loading.setAttribute("role", "status");
-  loading.setAttribute("aria-label", "Loading JSON viewer");
+  loading.setAttribute("aria-label", "Loading viewer");
   const label = document.createElement("span");
-  label.textContent = "Loading JSON viewer...";
+  label.textContent = "Loading viewer...";
   const track = document.createElement("div");
   track.className = "track";
   const bar = document.createElement("div");
@@ -101,9 +102,11 @@ function updateTitle() {
   if (last) document.title = last;
 }
 
-function renderViewer(jsonText: string) {
+function renderViewer(sourceText: string, format?: "json" | "xml") {
   const reactRoot = replaceBodyContent();
-  reactRoot.render(<ViewerApp jsonText={jsonText} onReady={hideLoading} />);
+  reactRoot.render(
+    <ViewerApp sourceText={sourceText} format={format} onReady={hideLoading} />,
+  );
 }
 
 function replaceBodyContent(): Root {
@@ -114,7 +117,7 @@ function replaceBodyContent(): Root {
   return createRoot(div);
 }
 
-function tryFindJsonText(): string | undefined {
+function tryFindDocumentText(): string | undefined {
   const candidates = [];
 
   // textual content
@@ -127,6 +130,11 @@ function tryFindJsonText(): string | undefined {
   candidates.push(document.body.innerText);
 
   return candidates.find(
-    (candidate) => !(Json.tryParseLines(candidate) instanceof Error),
+    (candidate) =>
+      !(
+        (Xml.looksLikeXml(candidate)
+          ? Xml.tryParseLines(candidate)
+          : Json.tryParseLines(candidate)) instanceof Error
+      ),
   );
 }

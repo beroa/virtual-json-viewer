@@ -121,6 +121,7 @@
     },
     "expand": "Espandi",
     "collapse": "Chiudi",
+    "format": "Formatta",
     "parents": {
       "show": "Mostra chiavi padre",
       "hide": "Nascondi chiavi padre"

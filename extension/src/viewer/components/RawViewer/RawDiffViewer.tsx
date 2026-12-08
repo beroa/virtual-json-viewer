@@ -27,11 +27,13 @@ import {
   matchSearch,
 } from "../RenderedText";
 import { DIFF_TYPE } from "../RenderedText/DiffText";
-import { matchJsonSyntax } from "../RenderedText/JsonSyntax";
+import { matchJsonSyntax, type SyntaxMatch } from "../RenderedText/JsonSyntax";
+import { matchXmlLines } from "../RenderedText/XmlSyntax";
 import { SearchMatchNavigator } from "./SearchMatchNavigator";
 
 export type RawDiffViewerProps = Props<{
   leftLines: RawDiffLine[];
+  isXml: boolean;
   rightLines: RawDiffLine[];
   search: Search;
   isLargeJsonLeft: boolean;
@@ -47,6 +49,7 @@ export type RawDiffViewerProps = Props<{
 
 export function RawDiffViewer({
   leftLines,
+  isXml,
   rightLines,
   search,
   isLargeJsonLeft,
@@ -90,13 +93,21 @@ export function RawDiffViewer({
     scrollbarObserver.current.observe(element);
   }, []);
 
+  const leftXmlSyntax = useMemo(
+    () => (isXml ? matchXmlLines(leftLines) : null),
+    [leftLines, isXml],
+  );
   const leftMatches = useMemo(
-    () => buildLineMatches(leftLines, search, linkifyUrls),
-    [leftLines, search, linkifyUrls],
+    () => buildLineMatches(leftLines, search, linkifyUrls, leftXmlSyntax),
+    [leftLines, search, linkifyUrls, leftXmlSyntax],
+  );
+  const rightXmlSyntax = useMemo(
+    () => (isXml ? matchXmlLines(rightLines) : null),
+    [rightLines, isXml],
   );
   const rightMatches = useMemo(
-    () => buildLineMatches(rightLines, search, linkifyUrls),
-    [rightLines, search, linkifyUrls],
+    () => buildLineMatches(rightLines, search, linkifyUrls, rightXmlSyntax),
+    [rightLines, search, linkifyUrls, rightXmlSyntax],
   );
   const leftRanges = useMemo(() => buildDiffRanges(leftLines), [leftLines]);
   const rightRanges = useMemo(() => buildDiffRanges(rightLines), [rightLines]);
@@ -478,11 +489,12 @@ function buildLineMatches(
   lines: RawDiffLine[],
   search: Search,
   linkifyUrls: boolean,
+  xmlSyntax: SyntaxMatch[][] | null,
 ): LineMatchesFlattener {
   const lineMatches = new LineMatchesFlattener();
 
-  lines.forEach((line) => {
-    lineMatches.add(findMatches(line, search, linkifyUrls));
+  lines.forEach((line, index) => {
+    lineMatches.add(findMatches(line, search, linkifyUrls, xmlSyntax?.[index]));
   });
 
   return lineMatches;
@@ -492,6 +504,7 @@ function findMatches(
   line: RawDiffLine,
   search: Search,
   linkifyUrls: boolean,
+  syntaxMatches: SyntaxMatch[] = matchJsonSyntax(line.text),
 ): MatchesResult {
   const text = line.text;
   const searchMatches = search.text
@@ -505,7 +518,7 @@ function findMatches(
     : [];
 
   return {
-    syntaxMatches: matchJsonSyntax(text),
+    syntaxMatches,
     diffMatches: buildDiffMatches(line.inlineDiffs ?? []),
     searchMatches,
     linkMatches: linkifyUrls ? matchLinks(text) : [],
