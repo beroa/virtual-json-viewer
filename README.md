@@ -31,6 +31,7 @@ Rightful question, and the answer is quite simple: the others weren't good enoug
     - [X] Option to enable case sensitive search
 - [X] JQ filtering
 - [X] Compare JSON or XML from a URL side by side
+    - Enter a hostname with or without a protocol. Without one, Compare tries HTTPS first, then HTTP. Use `./`, `../`, or `/` for paths relative to the current document.
     - [X] Highlight structural and raw text differences
     - [X] Ignore diff rows with regular expression patterns
 - [X] Raw JSON and XML viewer

@@ -201,7 +201,7 @@ export function Toolbar({
           compareState={compareState}
           compareUrl={compareUrlDraft}
           setCompareUrl={setCompareUrlDraft}
-          onCompare={() => onCompare(compareUrlDraft)}
+          onCompare={() => onCompare(compareUrlDraft.trim())}
           showIgnoreLines={compareState.isDiffMode}
           ignorePatternText={ignorePatternText}
           setIgnorePatternText={setIgnorePatternText}
@@ -377,9 +377,11 @@ function CompareControls({
   const t = useContext(TranslationContext);
   const onChange = (event: ChangeEvent<HTMLInputElement>) =>
     setCompareUrl(event.target.value);
-  const isAccurate = compareState.isAccurate && compareState.url === compareUrl;
+  const submittedUrl = compareUrl.trim();
+  const isAccurate =
+    compareState.isAccurate && compareState.url === submittedUrl;
   const submitCompare = () => {
-    if (compareUrl && !compareState.isLoading) onCompare();
+    if (submittedUrl && !compareState.isLoading) onCompare();
   };
 
   return (
@@ -404,7 +406,7 @@ function CompareControls({
           isAccurate ? "bg-emerald-700" : "bg-red-700",
         )}
         onClick={submitCompare}
-        disabled={!compareUrl || compareState.isLoading}
+        disabled={!submittedUrl || compareState.isLoading}
       >
         {compareState.isLoading
           ? t.toolbar.compare.loading

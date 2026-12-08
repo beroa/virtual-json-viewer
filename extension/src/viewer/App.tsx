@@ -1,4 +1,5 @@
 import "@/global.css";
+import { fetchCompareText } from "@/viewer/commons/CompareUrl";
 import * as Diff from "@/viewer/commons/Diff";
 import { fetchXmlText } from "@/viewer/commons/DocumentText";
 import * as Json from "@/viewer/commons/Json";
@@ -190,9 +191,12 @@ function LoadedApp({
       }));
 
       try {
-        const compareText = isXml
-          ? await fetchCompareXml(state.compareUrl.value, sourceUrl)
-          : await fetchJsonText(state.compareUrl.value);
+        const compareText = await fetchCompareText(
+          state.compareUrl.value,
+          sourceUrl,
+          isXml ? (url) => fetchCompareXml(url, sourceUrl) : fetchJsonText,
+          () => mutex.hasLock(),
+        );
         if (!mutex.hasLock()) return;
 
         setCompareLoadState({
@@ -629,7 +633,7 @@ function JqErrorTitle(_props: JqErrorTitleProps): JSX.Element {
   return <div className={"font-bold"}>{t.toolbar.jq.genericError}</div>;
 }
 
-async function fetchJsonText(url: string): Promise<string> {
+async function fetchJsonText(url: URL): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`GET ${url} - ${response.status} ${response.statusText}`);
@@ -637,11 +641,7 @@ async function fetchJsonText(url: string): Promise<string> {
   return response.text();
 }
 
-function fetchCompareXml(
-  compareUrl: string,
-  sourceUrl: string,
-): Promise<string> {
-  const url = new URL(compareUrl, sourceUrl);
+function fetchCompareXml(url: URL, sourceUrl: string): Promise<string> {
   if (!["http:", "https:", "file:"].includes(url.protocol)) {
     throw new Error("Compare requires an HTTP, HTTPS, or file URL");
   }
